@@ -30,7 +30,19 @@
   #status.ok { color: var(--ok); } #status.err { color: var(--err); }
   main { display: grid; grid-template-columns: minmax(280px, 420px) 1fr; gap: 16px;
          padding: 16px; max-width: 1100px; margin: 0 auto; }
-  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+  main > * { min-width: 0; }
+  @media (max-width: 760px) {
+    main { grid-template-columns: minmax(0, 1fr); padding: 8px 0; gap: 8px; }
+    .panel { border-radius: 0; border-left: 0; border-right: 0; padding: 12px 10px; }
+    header { padding: 8px 10px; }
+    .row { flex-wrap: wrap; }
+    .row > * { min-width: 0; flex: 1 1 120px; }
+    .preview-wrap { order: -1; }          /* preview first on phones */
+    .paper { max-height: 45vh; }
+    header h1 { font-size: 16px; }
+    #status { order: 3; flex-basis: 100%; }
+  }
+  input, select, textarea, button { max-width: 100%; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
   .tabs { display: flex; gap: 4px; margin-bottom: 12px; flex-wrap: wrap; }
   .tabs button { flex: 1; }
@@ -45,7 +57,7 @@
     width: 100%; font: inherit; padding: 7px 9px; border-radius: 7px;
     border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
   textarea { min-height: 70px; resize: vertical; }
-  input[type=range] { width: 100%; }
+  input[type=range] { width: 100%; margin: 4px 0; }
   .row { display: flex; gap: 8px; } .row > * { flex: 1; }
   .tab { display: none; } .tab.active { display: block; }
   .preview-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
@@ -55,7 +67,8 @@
   .rtop .corner { width: 22px; flex: 0 0 22px; }
   .rbody { display: flex; align-items: flex-start; }
   #rulerTop, #rulerLeft { display: block; background: #f3f1ec; }
-  #preview { display: block; image-rendering: pixelated; width: 384px; max-width: calc(100vw - 90px); cursor: default; }
+  #preview { display: block; image-rendering: pixelated; width: 384px; max-width: calc(100% - 22px); min-width: 0; cursor: default; }
+  #rulerLeft { flex: 0 0 22px; }
   #sizeInfo { font-size: 13px; color: var(--muted); text-align: center; }
   details.label-box { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-top: 14px; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
@@ -291,7 +304,7 @@
         <button id="testBarBtn">Print black bar test</button>
       </div>
       <label>Send raw hex</label>
-      <div class="row"><input type="text" id="rawHex" placeholder="1B 40 48 69 0A 0A"><button id="rawBtn" style="flex:0">Send</button></div>
+      <div class="row"><input type="text" id="rawHex" placeholder="1B 40 48 69 0A 0A"><button id="rawBtn" style="flex:0 0 auto">Send</button></div>
       <div id="log"></div>
     </details>
   </section>
@@ -308,6 +321,7 @@
       <button id="printBtn" class="primary" disabled>Print</button>
       <button id="feedBtn" disabled>Feed paper ⇡</button>
       <label class="inline" title="Off: designs print tight together, press Feed paper when you're done"><input type="checkbox" id="autoFeed" checked> Feed out after each print</label>
+      <label class="inline" title="Rotates the print 180° so it reads the right way up when you face the front of the printer"><input type="checkbox" id="flip180"> Print upside-down</label>
       <button id="saveBtn">Save PNG</button>
     </div>
   </section>
@@ -333,7 +347,7 @@ function log(msg) {
 function setStatus(msg, cls = '') { const s = $('status'); s.textContent = msg; s.className = cls; }
 
 // ---------- settings persistence ----------
-const PERSIST = ['lblPreset','lblW','lblH','lblShape','lblStyle','lblThick','lblPad','calX','calY','autoFeed','setWidth','setFeedMm','setProto','setChunk','setDelay','setBand','setPace','setXoff','setWithResp'];
+const PERSIST = ['flip180','lblPreset','lblW','lblH','lblShape','lblStyle','lblThick','lblPad','calX','calY','autoFeed','setWidth','setFeedMm','setProto','setChunk','setDelay','setBand','setPace','setXoff','setWithResp'];
 function loadSettings() {
   try {
     const s = JSON.parse(localStorage.getItem('stickerPrinter') || '{}');
@@ -966,6 +980,7 @@ async function doPrint(bm) {
   try {
     const copies = Math.max(1, +$('copies').value | 0);
     setStatus('Printing…');
+    if ($('flip180').checked) bm = { w: bm.w, h: bm.h, data: bm.data.slice().reverse() };   // rotate 180°
     const data = encode(bm);
     log(`→ printing ${bm.w}×${bm.h}, ${data.reduce((n, s) => n + s.bytes.length, 0)} bytes × ${copies}`);
     for (let k = 0; k < copies; k++) {
