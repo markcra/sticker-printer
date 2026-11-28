@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sticker Printer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#e8590c">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;700&family=Baloo+2:wght@400;800&family=Luckiest+Guy&family=Bangers&family=Bubblegum+Sans&family=Pacifico&family=Permanent+Marker&family=Caveat:wght@400;700&family=Press+Start+2P&family=Special+Elite&family=Creepster&family=Lobster&family=Oswald:wght@400;700&family=Roboto+Condensed:wght@400;700&family=Courier+Prime:wght@400;700&family=Black+Ops+One&display=swap">
+<style>
+  :root {
+    --bg: #f6f4ef; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70;
+    --line: #dedbd3; --accent: #e8590c; --accent-ink: #fff; --ok: #2b8a3e; --err: #c92a2a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #18181a; --panel: #232326; --ink: #ececee; --muted: #9a9aa0;
+            --line: #3a3a3f; --accent: #ff7a33; --accent-ink: #111; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+           padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 18px; margin: 0; flex: 1; }
+  #status { font-size: 13px; color: var(--muted); }
+  #status.ok { color: var(--ok); } #status.err { color: var(--err); }
+  main { display: grid; grid-template-columns: minmax(280px, 420px) 1fr; gap: 16px;
+         padding: 16px; max-width: 1100px; margin: 0 auto; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tabs button { flex: 1; }
+  .tabs button.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--bg); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  label.inline { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; color: var(--ink); }
+  input[type=text], input[type=number], select, textarea {
+    width: 100%; font: inherit; padding: 7px 9px; border-radius: 7px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  textarea { min-height: 70px; resize: vertical; }
+  input[type=range] { width: 100%; }
+  .row { display: flex; gap: 8px; } .row > * { flex: 1; }
+  .tab { display: none; } .tab.active { display: block; }
+  .preview-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .paper { background: #fff; padding: 10px 0; box-shadow: 0 2px 10px rgba(0,0,0,.15);
+           max-width: 100%; overflow: auto; max-height: 70vh; }
+  #preview { display: block; image-rendering: pixelated; width: 384px; max-width: 100%; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  details { margin-top: 14px; } summary { cursor: pointer; font-weight: 600; }
+  #log { font: 12px/1.35 ui-monospace, Consolas, monospace; background: var(--bg);
+         border: 1px solid var(--line); border-radius: 7px; padding: 8px; height: 160px;
+         overflow: auto; white-space: pre-wrap; margin-top: 8px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .progress { width: 384px; max-width: 100%; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .progress > div { height: 100%; width: 0; background: var(--accent); transition: width .1s; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🖨️ Sticker Printer</h1>
+  <span id="status">Not connected</span>
+  <button id="connectBtn" class="primary">Connect printer</button>
+</header>
+
+<main>
+  <section class="panel">
+    <div class="tabs">
+      <button data-tab="text" class="active">Text label</button>
+      <button data-tab="image">Picture / sticker</button>
+      <button data-tab="qr">QR code</button>
+    </div>
+
+    <!-- TEXT -->
+    <div class="tab active" id="tab-text">
+      <label>Text (new line = new line, emoji work too 🦖). The font is also used for captions and QR labels.</label>
+      <textarea id="txt">Hello! 👋</textarea>
+      <div class="row">
+        <div><label>Font</label>
+          <select id="txtFont">
+            <optgroup label="Fun">
+              <option value="'Fredoka', sans-serif">Fredoka (rounded)</option>
+              <option value="'Baloo 2', sans-serif">Baloo (chunky)</option>
+              <option value="'Luckiest Guy', cursive">Luckiest Guy (cartoon)</option>
+              <option value="'Bangers', cursive">Bangers (comic book)</option>
+              <option value="'Bubblegum Sans', cursive">Bubblegum</option>
+              <option value="'Pacifico', cursive">Pacifico (script)</option>
+              <option value="'Lobster', cursive">Lobster (retro script)</option>
+              <option value="'Permanent Marker', cursive">Permanent Marker</option>
+              <option value="'Caveat', cursive">Caveat (handwriting)</option>
+              <option value="'Press Start 2P', monospace">Press Start (pixel game)</option>
+              <option value="'Creepster', cursive">Creepster (spooky)</option>
+              <option value="'Black Ops One', sans-serif">Black Ops (stencil)</option>
+            </optgroup>
+            <optgroup label="Labels">
+              <option value="system-ui, sans-serif">Sans (system)</option>
+              <option value="'Oswald', sans-serif">Oswald (tall, fits more)</option>
+              <option value="'Roboto Condensed', sans-serif">Roboto Condensed</option>
+              <option value="'Special Elite', monospace">Typewriter</option>
+              <option value="'Courier Prime', monospace">Courier</option>
+              <option value="Georgia, serif">Serif</option>
+              <option value="Impact, 'Arial Black', sans-serif">Impact</option>
+              <option value="'Comic Sans MS', 'Comic Neue', cursive">Comic Sans</option>
+            </optgroup>
+          </select></div>
+        <div><label>Size <span id="txtSizeVal"></span></label>
+          <input type="range" id="txtSize" min="16" max="300" value="64"></div>
+      </div>
+      <div class="row">
+        <div><label>Align</label>
+          <select id="txtAlign"><option>center</option><option>left</option><option>right</option></select></div>
+        <div><label>Border</label>
+          <select id="txtBorder"><option value="none">None</option><option value="box">Box</option>
+            <option value="round">Rounded</option><option value="dash">Dashed (cut line)</option></select></div>
+      </div>
+      <label class="inline"><input type="checkbox" id="txtBold" checked> Bold</label>
+      <label class="inline"><input type="checkbox" id="txtInvert"> White on black</label>
+      <label class="inline"><input type="checkbox" id="txtBanner"> Banner (sideways, along the roll)</label>
+      <label class="inline"><input type="checkbox" id="txtDate"> Add today's date</label>
+    </div>
+
+    <!-- IMAGE -->
+    <div class="tab" id="tab-image">
+      <label>Picture</label>
+      <div class="row" style="align-items:center">
+        <input type="file" id="imgFile" accept="image/*">
+        <button id="pasteBtn" type="button" style="flex:0 0 auto">📋 Paste</button>
+      </div>
+      <div class="hint">Tip: Ctrl+V pastes too. Drag the preview to move the picture.</div>
+      <div class="row">
+        <div><label>Dither</label>
+          <select id="imgDither">
+            <option value="atkinson">Atkinson (crisp, good for photos)</option>
+            <option value="fs">Floyd–Steinberg (smooth)</option>
+            <option value="threshold">Threshold (line art / cartoons)</option>
+          </select></div>
+        <div><label>Size <span id="imgScaleVal"></span></label>
+          <input type="range" id="imgScale" min="20" max="300" value="100"></div>
+      </div>
+      <div class="row">
+        <div><label>Brightness</label><input type="range" id="imgBright" min="-100" max="100" value="0"></div>
+        <div><label>Contrast</label><input type="range" id="imgContrast" min="-100" max="100" value="0"></div>
+      </div>
+      <div class="row">
+        <div><label>Move left ↔ right</label><input type="range" id="imgPanX" min="-100" max="100" value="0"></div>
+        <div><label>Move up ↕ down</label><input type="range" id="imgPanY" min="-100" max="100" value="0"></div>
+      </div>
+      <div class="hint">Over 100% zooms in and crops the edges. Use the sliders, or drag the preview, to choose which part shows.</div>
+      <label class="inline"><input type="checkbox" id="imgTrim" checked> Trim empty border</label>
+      <label class="inline"><input type="checkbox" id="imgRotate"> Rotate 90°</label>
+      <label class="inline"><input type="checkbox" id="imgInvert"> Invert</label>
+      <div style="margin-top:8px"><button id="imgReset" type="button">↺ Reset picture settings</button></div>
+      <label>Caption (optional)</label>
+      <input type="text" id="imgCaption" placeholder="e.g. Ellie's book">
+    </div>
+
+    <!-- QR -->
+    <div class="tab" id="tab-qr">
+      <label>Link or text</label>
+      <input type="text" id="qrText" value="https://example.com">
+      <label>Label under code</label>
+      <input type="text" id="qrLabel" placeholder="e.g. Wi-Fi / Box 3 contents">
+      <label>Size <span id="qrSizeVal"></span></label>
+      <input type="range" id="qrSize" min="30" max="100" value="70">
+    </div>
+
+    <details>
+      <summary>Printer settings</summary>
+      <div class="row">
+        <div><label>Print width (dots)</label>
+          <select id="setWidth"><option>384</option><option>576</option></select></div>
+        <div><label>Feed after print (mm)</label><input type="number" id="setFeedMm" value="15" min="0" max="60"></div>
+      </div>
+      <label>Protocol</label>
+      <select id="setProto">
+        <option value="escpos">ESC/POS raster (GS v 0)</option>
+        <option value="escpos1f">ESC/POS + 1F 11 wrapper (Phomemo-style)</option>
+        <option value="cat">Cat printer (51 78 …)</option>
+      </select>
+      <div class="row">
+        <div><label>BLE chunk (bytes)</label><input type="number" id="setChunk" value="180" min="20" max="512"></div>
+        <div><label>Delay per chunk (ms)</label><input type="number" id="setDelay" value="20" min="0" max="200"></div>
+        <div><label>Rows per band</label><input type="number" id="setBand" value="32" min="8" max="1000"></div>
+      </div>
+      <div class="row">
+        <div><label>Print pace (ms per dot row)</label><input type="number" id="setPace" value="8" min="0" max="40" step="0.5"></div>
+        <div><label>&nbsp;</label><label class="inline"><input type="checkbox" id="setXoff" checked> Pause when printer says “buffer full”</label></div>
+      </div>
+      <label class="inline"><input type="checkbox" id="setWithResp"> Write with response (slower, safer)</label>
+      <div class="hint">Big print stalls or misses lines? Raise “print pace” (e.g. 8). Garbled? Chunk 20 or tick “with response”. Label stuck inside? Raise “feed after”.</div>
+    </details>
+
+    <details>
+      <summary>Diagnostics</summary>
+      <div class="actions" style="justify-content:flex-start; margin-top:8px">
+        <button id="testTextBtn">Print plain text test</button>
+        <button id="testBarBtn">Print black bar test</button>
+      </div>
+      <label>Send raw hex</label>
+      <div class="row"><input type="text" id="rawHex" placeholder="1B 40 48 69 0A 0A"><button id="rawBtn" style="flex:0">Send</button></div>
+      <div id="log"></div>
+    </details>
+  </section>
+
+  <section class="panel preview-wrap">
+    <div class="paper"><canvas id="preview"></canvas></div>
+    <div class="progress"><div id="prog"></div></div>
+    <div class="actions">
+      <label class="inline">Copies <input type="number" id="copies" value="1" min="1" max="20" style="width:64px"></label>
+      <button id="printBtn" class="primary" disabled>Print</button>
+      <button id="feedBtn" disabled>Feed paper ⇡</button>
+      <label class="inline" title="Off: designs print tight together, press Feed paper when you're done"><input type="checkbox" id="autoFeed" checked> Feed out after each print</label>
+      <button id="saveBtn">Save PNG</button>
+    </div>
+  </section>
+</main>
+
+<script>
+// ---------- constants ----------
+const UART_SVC = '49535343-fe7d-4ae5-8fa9-9fafd205e455';   // Microchip/ISSC transparent UART
+const UART_TX  = '49535343-8841-43f4-a8d4-ecbe34729bb3';   // write
+const UART_RX  = '49535343-1e4d-4bd9-ba61-23c647249616';   // notify
+const CAT_SVC  = '0000ae30-0000-1000-8000-00805f9b34fb';
+const CAT_TX   = '0000ae01-0000-1000-8000-00805f9b34fb';
+const CAT_RX   = '0000ae02-0000-1000-8000-00805f9b34fb';
+
+const $ = id => document.getElementById(id);
+const S = { device: null, tx: null, rx: null, bitmap: null, img: null, busy: false };
+
+// ---------- logging ----------
+const hex = u8 => Array.from(u8, b => b.toString(16).padStart(2, '0')).join(' ');
+function log(msg) {
+  const el = $('log'); el.textContent += msg + '\n'; el.scrollTop = el.scrollHeight;
+}
+function setStatus(msg, cls = '') { const s = $('status'); s.textContent = msg; s.className = cls; }
+
+// ---------- settings persistence ----------
+const PERSIST = ['autoFeed','setWidth','setFeedMm','setProto','setChunk','setDelay','setBand','setPace','setXoff','setWithResp'];
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem('stickerPrinter') || '{}');
+    for (const k of PERSIST) if (k in s) { const el = $(k); el.type === 'checkbox' ? el.checked = s[k] : el.value = s[k]; }
+  } catch {}
+}
+function saveSettings() {
+  try {
+    const s = {}; for (const k of PERSIST) { const el = $(k); s[k] = el.type === 'checkbox' ? el.checked : el.value; }
+    localStorage.setItem('stickerPrinter', JSON.stringify(s));
+  } catch {}
+}
+
+// ---------- Bluetooth ----------
+async function connect() {
+  if (!navigator.bluetooth) {
+    setStatus('Web Bluetooth not available — use Chrome or Edge', 'err'); return;
+  }
+  try {
+    setStatus('Choose the printer…');
+    const device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [UART_SVC] }, { namePrefix: 'CYLO' }, { services: [CAT_SVC] }],
+      optionalServices: [UART_SVC, CAT_SVC],
+    });
+    S.device = device;
+    device.addEventListener('gattserverdisconnected', () => {
+      S.tx = S.rx = null; $('printBtn').disabled = $('feedBtn').disabled = true;
+      setStatus('Disconnected', 'err'); log('— disconnected');
+    });
+    setStatus('Connecting…');
+    const server = await device.gatt.connect();
+    let svc, txId, rxId;
+    try { svc = await server.getPrimaryService(UART_SVC); txId = UART_TX; rxId = UART_RX; }
+    catch { svc = await server.getPrimaryService(CAT_SVC); txId = CAT_TX; rxId = CAT_RX; $('setProto').value = 'cat'; }
+    S.tx = await svc.getCharacteristic(txId);
+    try {
+      S.rx = await svc.getCharacteristic(rxId);
+      await S.rx.startNotifications();
+      S.rx.addEventListener('characteristicvaluechanged', e => {
+        const v = new Uint8Array(e.target.value.buffer);
+        const ascii = String.fromCharCode(...v).replace(/[^\x20-\x7e]/g, '.');
+        log('← ' + hex(v) + '   ' + ascii);
+        if ($('setXoff').checked) {
+          // This printer reports "err:" + a status byte: 0x80 = buffer full, 0x00 = ready.
+          if (v.length >= 5 && ascii.startsWith('err:')) {
+            const st = v[4];
+            if (st & 0x80) { S.paused = true; log('   (printer buffer full — pausing)'); }
+            else if (st === 0) { if (S.paused) log('   (printer ready — resuming)'); S.paused = false; }
+            else log(`   (printer status 0x${st.toString(16)} — out of paper or lid open?)`);
+          }
+          if (v.includes(0x13)) { S.paused = true; log('   (printer busy — pausing)'); }
+          if (v.includes(0x11)) { S.paused = false; }
+        }
+      });
+    } catch (e) { log('(no notifications: ' + e.message + ')'); }
+    setStatus('Connected: ' + (device.name || 'printer'), 'ok');
+    log('— connected to ' + device.name);
+    $('printBtn').disabled = $('feedBtn').disabled = false;
+  } catch (e) {
+    setStatus(e.name === 'NotFoundError' ? 'No printer chosen' : 'Error: ' + e.message, 'err');
+    log('connect error: ' + e.message);
+  }
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function waitWhilePaused() {
+  const t0 = Date.now();
+  while (S.paused && Date.now() - t0 < 15000) await sleep(50);
+  S.paused = false;
+}
+
+async function writeBytes(bytes) {
+  if (!S.tx) throw new Error('Not connected');
+  const chunk = Math.max(20, +$('setChunk').value | 0);
+  const delay = Math.max(0, +$('setDelay').value | 0);
+  const withResp = $('setWithResp').checked || !S.tx.properties.writeWithoutResponse;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    await waitWhilePaused();
+    const part = bytes.subarray(i, i + chunk);
+    if (withResp) await S.tx.writeValueWithResponse(part);
+    else await S.tx.writeValueWithoutResponse(part);
+    if (delay) await sleep(delay);
+  }
+}
+
+// Send a list of segments; after each one wait roughly as long as the printer
+// needs to physically print its rows, so its small buffer never overflows.
+async function send(segments, onProgress) {
+  if (segments instanceof Uint8Array) segments = [{ bytes: segments, rows: 0 }];
+  const pace = Math.max(0, +$('setPace').value || 0);
+  const total = segments.reduce((n, s) => n + s.bytes.length, 0);
+  let done = 0;
+  for (const seg of segments) {
+    await writeBytes(seg.bytes);
+    if (seg.rows && pace) await sleep(seg.rows * pace);
+    done += seg.bytes.length;
+    onProgress && onProgress(done / total);
+  }
+}
+
+// ---------- protocols ----------
+class Buf { constructor() { this.a = []; } push(...x) { for (const v of x) Array.isArray(v) || v instanceof Uint8Array ? this.a.push(...v) : this.a.push(v); return this; } bytes() { return new Uint8Array(this.a); } }
+
+// bitmap: { w, h, data: Uint8Array (1 = black) }
+function packRows(bm, y0, y1, lsbFirst) {
+  const bw = Math.ceil(bm.w / 8), out = new Uint8Array(bw * (y1 - y0));
+  for (let y = y0; y < y1; y++) for (let x = 0; x < bm.w; x++) {
+    if (!bm.data[y * bm.w + x]) continue;
+    const bit = lsbFirst ? (1 << (x & 7)) : (0x80 >> (x & 7));
+    out[(y - y0) * bw + (x >> 3)] |= bit;
+  }
+  return out;
+}
+
+function encodeEscPos(bm, feedRows, wrap1f) {
+  const bw = Math.ceil(bm.w / 8), band = Math.max(8, +$('setBand').value | 0);
+  const segs = [];
+  const head = [0x1B, 0x40];                                  // ESC @ init
+  if (wrap1f) head.push(0x1B, 0x61, 0x01, 0x1F, 0x11, 0x02, 0x04);
+  segs.push({ bytes: new Uint8Array(head), rows: 0 });
+  // feed = blank (white) raster rows: works on printers that ignore ESC d / LF
+  const blank = { w: bm.w, h: feedRows, data: new Uint8Array(bm.w * feedRows) };
+  for (const src of [bm, blank]) {
+    for (let y = 0; y < src.h; y += band) {
+      const h = Math.min(band, src.h - y), b = new Buf();
+      b.push(0x1D, 0x76, 0x30, 0x00, bw & 0xff, bw >> 8, h & 0xff, h >> 8);   // GS v 0
+      b.push(packRows(src, y, y + h, false));
+      segs.push({ bytes: b.bytes(), rows: h });
+    }
+  }
+  if (wrap1f) segs.push({ bytes: new Uint8Array([0x1F, 0x11, 0x08, 0x1F, 0x11, 0x0E, 0x1F, 0x11, 0x07, 0x1F, 0x11, 0x09]), rows: 0 });
+  return segs;
+}
+
+const CRC8 = (() => { const t = new Uint8Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let j = 0; j < 8; j++) c = c & 0x80 ? ((c << 1) ^ 0x07) & 0xff : (c << 1) & 0xff; t[i] = c; } return t; })();
+function catCmd(cmd, data) {
+  let crc = 0; for (const d of data) crc = CRC8[(crc ^ d) & 0xff];
+  return [0x51, 0x78, cmd, 0x00, data.length & 0xff, data.length >> 8, ...data, crc, 0xFF];
+}
+function encodeCat(bm, feedRows) {
+  const b = new Buf();
+  b.push(catCmd(0xA4, [0x33]));                                   // quality
+  b.push(catCmd(0xAF, [0xE0, 0x2E]));                             // energy
+  b.push(catCmd(0xBE, [0x01]));                                   // apply energy
+  b.push(catCmd(0xA6, [0xAA,0x55,0x17,0x38,0x44,0x5F,0x5F,0x5F,0x44,0x38,0x2C])); // lattice start
+  for (let y = 0; y < bm.h; y++) b.push(catCmd(0xA2, Array.from(packRows(bm, y, y + 1, true))));
+  b.push(catCmd(0xA1, [feedRows & 0xff, feedRows >> 8]));         // feed
+  b.push(catCmd(0xA6, [0xAA,0x55,0x17,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x17])); // lattice end
+  return [{ bytes: b.bytes(), rows: 0 }];
+}
+
+function encode(bm, feedMm = $('autoFeed').checked ? +$('setFeedMm').value : 0) {
+  const feedRows = Math.round(Math.max(0, Math.min(60, feedMm || 0)) * 8);   // 203 dpi ≈ 8 dots/mm
+  const p = $('setProto').value;
+  return p === 'cat' ? encodeCat(bm, feedRows) : encodeEscPos(bm, feedRows, p === 'escpos1f');
+}
+
+// ---------- rendering ----------
+const W = () => +$('setWidth').value;
+
+function newCanvas(w, h) {
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+  return [c, g];
+}
+
+function wrapText(g, text, maxW) {
+  const lines = [];
+  for (const para of text.split('\n')) {
+    const words = para.split(' '); let line = '';
+    for (const w of words) {
+      const test = line ? line + ' ' + w : w;
+      if (g.measureText(test).width > maxW && line) { lines.push(line); line = w; } else line = test;
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+function drawBorder(g, w, h, kind) {
+  if (kind === 'none') return;
+  g.save(); g.strokeStyle = '#000'; g.lineWidth = 4;
+  if (kind === 'dash') g.setLineDash([12, 8]);
+  const r = kind === 'round' ? 22 : 0;
+  g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, r); g.stroke(); g.restore();
+}
+
+function renderText() {
+  let text = $('txt').value;
+  if ($('txtDate').checked) text += '\n' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const size = +$('txtSize').value, banner = $('txtBanner').checked;
+  const font = `${$('txtBold').checked ? 'bold ' : ''}${size}px ${$('txtFont').value}`;
+  const pad = $('txtBorder').value === 'none' ? 8 : 20;
+  const lineH = size * 1.15;
+  const [, mg] = newCanvas(1, 1); mg.font = font;
+  let lines, w, h;
+  if (banner) {      // sideways: the paper width becomes the label height
+    lines = text.split('\n');
+    h = W();
+    w = Math.max(...lines.map(l => mg.measureText(l).width)) + pad * 2;
+  } else {
+    w = W();
+    lines = wrapText(mg, text, w - pad * 2);
+    h = lines.length * lineH + pad * 2;
+  }
+  const [c, g] = newCanvas(w, h);
+  const inv = $('txtInvert').checked;
+  if (inv) { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); }
+  g.font = font; g.fillStyle = inv ? '#fff' : '#000'; g.textBaseline = 'middle';
+  const align = $('txtAlign').value; g.textAlign = align;
+  const x = align === 'left' ? pad : align === 'right' ? w - pad : w / 2;
+  const top = (h - lines.length * lineH) / 2;
+  lines.forEach((l, i) => g.fillText(l, x, top + lineH * (i + 0.5)));
+  if (inv) g.strokeStyle = '#fff';
+  drawBorder(g, w, h, $('txtBorder').value);
+  return banner ? rotate90(c) : c;
+}
+
+function rotate90(src) {
+  const [c, g] = newCanvas(src.height, src.width);
+  g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(src, 0, 0);
+  return c;
+}
+
+function renderImage() {
+  const w = W();
+  if (!S.img) {
+    const [c, g] = newCanvas(w, 120); g.font = '20px system-ui'; g.textAlign = 'center';
+    g.fillText('Choose or paste a picture', w / 2, 60); return c;
+  }
+  let src = S.img;
+  if ($('imgRotate').checked) { const [c, g] = newCanvas(src.width, src.height); g.drawImage(src, 0, 0); src = rotate90(c); }
+  const scale = +$('imgScale').value / 100;
+  const iw = Math.round(w * scale), ih = Math.round(src.height * iw / src.width);
+  // frame = the area that prints. Up to 100% it hugs the picture; above 100% it stays
+  // the size of the 100% picture and the zoomed picture is cropped to fit.
+  const fh = scale > 1 ? Math.round(src.height * w / src.width) : ih;
+  const px = +$('imgPanX').value / 100, py = +$('imgPanY').value / 100;
+  const x = (w - iw) / 2 + px * Math.abs(w - iw) / 2;
+  const y = (fh - ih) / 2 + py * Math.abs(fh - ih) / 2;
+  S.panRange = { x: Math.abs(w - iw) / 2, y: Math.abs(fh - ih) / 2 };
+  const cap = $('imgCaption').value.trim(), capH = cap ? 56 : 0;
+  const [c, g] = newCanvas(w, fh + capH);
+  g.save(); g.beginPath(); g.rect(0, 0, w, fh); g.clip();
+  g.drawImage(src, x, y, iw, ih); g.restore();
+  if (cap) { g.font = `bold 36px ${$('txtFont').value}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(cap, w / 2, fh + capH / 2, w - 16); }
+  return c;
+}
+
+function renderQR() {
+  const w = W(), text = $('qrText').value || ' ', label = $('qrLabel').value.trim();
+  if (typeof qrcode === 'undefined') {
+    const [c, g] = newCanvas(w, 80); g.font = '18px system-ui'; g.textAlign = 'center';
+    g.fillText('QR library needs internet the first time', w / 2, 40); return c;
+  }
+  const qr = qrcode(0, 'M'); qr.addData(text); qr.make();
+  const n = qr.getModuleCount(), size = Math.floor(w * +$('qrSize').value / 100);
+  const m = Math.max(1, Math.floor(size / (n + 2))), qs = m * n;
+  const labH = label ? 50 : 0;
+  const [c, g] = newCanvas(w, qs + 16 + labH);
+  const ox = Math.floor((w - qs) / 2), oy = 8;
+  for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) if (qr.isDark(r, col)) g.fillRect(ox + col * m, oy + r * m, m, m);
+  if (label) { g.font = `bold 32px ${$('txtFont').value}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, w / 2, qs + 16 + labH / 2, w - 16); }
+  return c;
+}
+
+// canvas -> 1-bit bitmap (exactly printer width)
+function toBitmap(src, mode, bright = 0, contrast = 0, invert = false) {
+  const w = W(), h = Math.round(src.height * w / src.width);
+  const [c, g] = newCanvas(w, h); g.drawImage(src, 0, 0, w, h);
+  const px = g.getImageData(0, 0, w, h).data, gray = new Float32Array(w * h);
+  const cf = (259 * (contrast + 255)) / (255 * (259 - contrast));
+  for (let i = 0; i < w * h; i++) {
+    const a = px[i * 4 + 3] / 255;
+    let v = (0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]) * a + 255 * (1 - a);
+    v = cf * (v - 128) + 128 + bright;
+    gray[i] = invert ? 255 - v : v;
+  }
+  const out = new Uint8Array(w * h);
+  const spread = (x, y, e, f) => { if (x >= 0 && x < w && y < h) gray[y * w + x] += e * f; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, old = gray[i], nv = old < 128 ? 0 : 255;
+    out[i] = nv === 0 ? 1 : 0;
+    if (mode === 'threshold') continue;
+    const err = old - nv;
+    if (mode === 'fs') {
+      spread(x + 1, y, err, 7 / 16); spread(x - 1, y + 1, err, 3 / 16);
+      spread(x, y + 1, err, 5 / 16); spread(x + 1, y + 1, err, 1 / 16);
+    } else {   // atkinson
+      const e = err / 8;
+      spread(x + 1, y, e, 1); spread(x + 2, y, e, 1); spread(x - 1, y + 1, e, 1);
+      spread(x, y + 1, e, 1); spread(x + 1, y + 1, e, 1); spread(x, y + 2, e, 1);
+    }
+  }
+  return { w, h, data: out };
+}
+
+let tab = 'text';
+function ensureFont() {
+  const f = `bold 40px ${$('txtFont').value}`;
+  if (document.fonts && !document.fonts.check(f)) document.fonts.load(f).then(() => render()).catch(() => {});
+}
+function render() {
+  ensureFont();
+  $('txtSizeVal').textContent = $('txtSize').value + 'px';
+  $('imgScaleVal').textContent = $('imgScale').value + '%';
+  $('qrSizeVal').textContent = $('qrSize').value + '%';
+  let bm;
+  if (tab === 'text') bm = toBitmap(renderText(), 'atkinson');   // dithered so colour emoji keep their shading
+  else if (tab === 'qr') bm = toBitmap(renderQR(), 'threshold');
+  else bm = toBitmap(renderImage(), S.img ? $('imgDither').value : 'threshold',
+                     +$('imgBright').value, +$('imgContrast').value, $('imgInvert').checked);
+  S.bitmap = bm;
+  const cv = $('preview'); cv.width = bm.w; cv.height = bm.h; cv.style.width = bm.w + 'px';
+  const g = cv.getContext('2d'), id = g.createImageData(bm.w, bm.h);
+  for (let i = 0; i < bm.data.length; i++) { const v = bm.data[i] ? 20 : 255; id.data.set([v, v, v, 255], i * 4); }
+  g.putImageData(id, 0, 0);
+}
+
+// ---------- printing ----------
+async function doPrint(bm) {
+  if (S.busy) return;
+  S.busy = true; $('printBtn').disabled = true;
+  try {
+    const copies = Math.max(1, +$('copies').value | 0);
+    setStatus('Printing…');
+    const data = encode(bm);
+    log(`→ printing ${bm.w}×${bm.h}, ${data.reduce((n, s) => n + s.bytes.length, 0)} bytes × ${copies}`);
+    for (let k = 0; k < copies; k++) {
+      await send(data, p => $('prog').style.width = ((k + p) / copies * 100) + '%');
+    }
+    setStatus('Printed ✓', 'ok');
+  } catch (e) { setStatus('Print failed: ' + e.message, 'err'); log('print error: ' + e.message); }
+  finally { S.busy = false; $('printBtn').disabled = !S.tx; setTimeout(() => $('prog').style.width = 0, 800); }
+}
+
+// ---------- wiring ----------
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + b.dataset.tab));
+  tab = b.dataset.tab; render();
+});
+document.querySelectorAll('input, select, textarea').forEach(el => {
+  if (['rawHex', 'copies', 'imgFile'].includes(el.id)) return;
+  el.addEventListener('input', () => { saveSettings(); render(); });
+});
+function loadImageFile(file) {
+  if (!file) return;
+  const im = new Image();
+  im.onload = () => { S.imgOrig = im; applyTrim(); URL.revokeObjectURL(im.src); };
+  im.src = URL.createObjectURL(file);
+}
+
+// Crop away a plain border. The background colour is taken from the four corners
+// (usually white, but works for any flat colour); transparent pixels count as background.
+function trimImage(im) {
+  const [c, g] = newCanvas(im.naturalWidth || im.width, im.naturalHeight || im.height);
+  g.clearRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0);
+  const { width: w, height: h } = c, d = g.getImageData(0, 0, w, h).data;
+  const px = (x, y) => { const i = (y * w + x) * 4; return [d[i], d[i + 1], d[i + 2], d[i + 3]]; };
+  const corners = [px(0, 0), px(w - 1, 0), px(0, h - 1), px(w - 1, h - 1)];
+  const close = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 60;
+  const opaque = corners.filter(p => p[3] > 32);
+  let bg = [255, 255, 255];
+  if (opaque.length >= 3) {
+    const k = opaque.find(p => opaque.filter(q => close(p, q)).length >= 3);
+    if (k) bg = k;
+  }
+  const isBg = i => d[i + 3] < 32 || Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) < 60;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (isBg((y * w + x) * 4)) continue;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 < 0) return c;                                   // nothing but background
+  const m = Math.round(Math.max(x1 - x0, y1 - y0) * 0.02); // keep a hair of margin
+  x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(w - 1, x1 + m); y1 = Math.min(h - 1, y1 + m);
+  const [out, og] = newCanvas(x1 - x0 + 1, y1 - y0 + 1);
+  og.fillStyle = `rgb(${bg[0]},${bg[1]},${bg[2]})`; og.fillRect(0, 0, out.width, out.height);
+  og.drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+  if (x0 > 0 || y0 > 0 || x1 < w - 1 || y1 < h - 1) log(`trimmed picture ${w}×${h} → ${out.width}×${out.height}`);
+  return out;
+}
+
+function applyTrim() {
+  if (!S.imgOrig) return;
+  S.img = $('imgTrim').checked ? trimImage(S.imgOrig) : S.imgOrig;
+  render();
+}
+
+const IMG_DEFAULTS = { imgDither: 'atkinson', imgScale: 100, imgPanX: 0, imgPanY: 0, imgBright: 0, imgContrast: 0,
+                       imgTrim: true, imgRotate: false, imgInvert: false };
+function resetImageSettings() {
+  for (const [k, v] of Object.entries(IMG_DEFAULTS)) { const el = $(k); el.type === 'checkbox' ? el.checked = v : el.value = v; }
+  applyTrim(); render();
+}
+$('imgReset').onclick = resetImageSettings;
+$('imgTrim').addEventListener('change', applyTrim);
+$('imgFile').onchange = e => loadImageFile(e.target.files[0]);
+window.addEventListener('paste', e => {
+  const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
+  if (item) { document.querySelector('[data-tab=image]').click(); loadImageFile(item.getAsFile()); }
+});
+$('pasteBtn').onclick = async () => {
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find(t => t.startsWith('image/'));
+      if (type) { loadImageFile(await item.getType(type)); return; }
+    }
+    alert('No picture on the clipboard. Copy an image first (long-press it → Copy image).');
+  } catch (e) { alert('Could not read the clipboard: ' + e.message); }
+};
+
+// drag the preview to move a picture around (mouse or finger)
+(() => {
+  const cv = $('preview'); let drag = null;
+  cv.style.touchAction = 'none';
+  cv.addEventListener('pointerdown', e => {
+    if (tab !== 'image' || !S.img) return;
+    drag = { x: e.clientX, y: e.clientY, px: +$('imgPanX').value, py: +$('imgPanY').value };
+    cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing';
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const k = cv.width / cv.getBoundingClientRect().width;      // screen px -> dots
+    const r = S.panRange || { x: 0, y: 0 };
+    const clamp = v => Math.max(-100, Math.min(100, Math.round(v)));
+    if (r.x) $('imgPanX').value = clamp(drag.px + (e.clientX - drag.x) * k / r.x * 100);
+    if (r.y) $('imgPanY').value = clamp(drag.py + (e.clientY - drag.y) * k / r.y * 100);
+    render();
+  });
+  const end = () => { drag = null; cv.style.cursor = ''; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+})();
+
+$('connectBtn').onclick = connect;
+$('printBtn').onclick = () => S.bitmap && doPrint(S.bitmap);
+$('feedBtn').onclick = async () => {
+  if (S.busy) return;
+  S.busy = true;
+  try { const w = W(); await send(encode({ w, h: 0, data: new Uint8Array(0) }, 10)); log('→ feed 10 mm'); }
+  catch (e) { log('feed error: ' + e.message); }
+  finally { S.busy = false; }
+};
+$('saveBtn').onclick = () => { const a = document.createElement('a'); a.download = 'label.png'; a.href = $('preview').toDataURL(); a.click(); };
+$('testTextBtn').onclick = async () => {
+  try { await send(new TextEncoder().encode('\x1b@Hello from Sticker Printer\nIf you can read this, ESC/POS text works.\n\n\n')); log('→ sent text test'); }
+  catch (e) { log('error: ' + e.message); }
+};
+$('testBarBtn').onclick = () => { const w = W(), h = 40; doPrint({ w, h, data: new Uint8Array(w * h).fill(1) }); };
+$('rawBtn').onclick = async () => {
+  const bytes = new Uint8Array(($('rawHex').value.match(/[0-9a-f]{2}/gi) || []).map(h => parseInt(h, 16)));
+  try { await send(bytes); log('→ ' + hex(bytes)); } catch (e) { log('error: ' + e.message); }
+};
+
+loadSettings();
+render();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!navigator.bluetooth) setStatus('Web Bluetooth not available — open in Chrome or Edge', 'err');
+</script>
+</body>
+</html>
