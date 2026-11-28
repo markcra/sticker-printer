@@ -49,9 +49,15 @@
   .row { display: flex; gap: 8px; } .row > * { flex: 1; }
   .tab { display: none; } .tab.active { display: block; }
   .preview-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-  .paper { background: #fff; padding: 10px 0; box-shadow: 0 2px 10px rgba(0,0,0,.15);
+  .paper { background: #fff; padding: 0 0 10px; box-shadow: 0 2px 10px rgba(0,0,0,.15);
            max-width: 100%; overflow: auto; max-height: 70vh; }
-  #preview { display: block; image-rendering: pixelated; width: 384px; max-width: 100%; }
+  .rtop { position: sticky; top: 0; display: flex; background: #f3f1ec; z-index: 1; }
+  .rtop .corner { width: 22px; flex: 0 0 22px; }
+  .rbody { display: flex; align-items: flex-start; }
+  #rulerTop, #rulerLeft { display: block; background: #f3f1ec; }
+  #preview { display: block; image-rendering: pixelated; width: 384px; max-width: calc(100vw - 90px); cursor: default; }
+  #sizeInfo { font-size: 13px; color: var(--muted); text-align: center; }
+  details.label-box { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-top: 14px; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
   details { margin-top: 14px; } summary { cursor: pointer; font-weight: 600; }
   #log { font: 12px/1.35 ui-monospace, Consolas, monospace; background: var(--bg);
@@ -112,13 +118,9 @@
         <div><label>Size <span id="txtSizeVal"></span></label>
           <input type="range" id="txtSize" min="16" max="300" value="64"></div>
       </div>
-      <div class="row">
-        <div><label>Align</label>
-          <select id="txtAlign"><option>center</option><option>left</option><option>right</option></select></div>
-        <div><label>Border</label>
-          <select id="txtBorder"><option value="none">None</option><option value="box">Box</option>
-            <option value="round">Rounded</option><option value="dash">Dashed (cut line)</option></select></div>
-      </div>
+      <label>Align</label>
+      <select id="txtAlign"><option>center</option><option>left</option><option>right</option></select>
+      <div class="hint">With a fixed label size, the text shrinks automatically to fit; “Size” is the largest it will go.</div>
       <label class="inline"><input type="checkbox" id="txtBold" checked> Bold</label>
       <label class="inline"><input type="checkbox" id="txtInvert"> White on black</label>
       <label class="inline"><input type="checkbox" id="txtBanner"> Banner (sideways, along the roll)</label>
@@ -151,6 +153,14 @@
         <div><label>Move left ↔ right</label><input type="range" id="imgPanX" min="-100" max="100" value="0"></div>
         <div><label>Move up ↕ down</label><input type="range" id="imgPanY" min="-100" max="100" value="0"></div>
       </div>
+      <div class="row" id="imgHeightRow">
+        <div><label>Frame height <span id="imgHeightVal"></span> (taller keeps the top and bottom when zoomed in)</label>
+          <input type="range" id="imgHeight" min="30" max="300" value="100"></div>
+      </div>
+      <div class="row" id="imgFitRow">
+        <div><label>Fit picture in label</label>
+          <select id="imgFit"><option value="contain">Whole picture (may leave space)</option><option value="cover">Fill the label (crops edges)</option></select></div>
+      </div>
       <div class="hint">Over 100% zooms in and crops the edges. Use the sliders, or drag the preview, to choose which part shows.</div>
       <label class="inline"><input type="checkbox" id="imgTrim" checked> Trim empty border</label>
       <label class="inline"><input type="checkbox" id="imgRotate"> Rotate 90°</label>
@@ -169,6 +179,73 @@
       <label>Size <span id="qrSizeVal"></span></label>
       <input type="range" id="qrSize" min="30" max="100" value="70">
     </div>
+
+    <details class="label-box" open>
+      <summary>Label size &amp; border</summary>
+      <div class="row">
+        <div style="flex:2"><label>Size</label>
+          <select id="lblPreset">
+            <option value="auto">Fit to content</option>
+            <option value="25x25">Square 25 × 25 mm</option>
+            <option value="40x40">Square / circle 40 × 40 mm</option>
+            <option value="48x48">Square 48 × 48 mm (full width)</option>
+            <option value="48x30">Rectangle 48 × 30 mm</option>
+            <option value="48x20">Rectangle 48 × 20 mm</option>
+            <option value="40x15">Small tag 40 × 15 mm</option>
+            <option value="70x35">Jar label 70 × 35 mm (sideways)</option>
+            <option value="100x40">Long label 100 × 40 mm (sideways)</option>
+            <option value="custom">Custom size…</option>
+          </select></div>
+        <div><label>Width mm</label><input type="number" id="lblW" value="40" min="5" max="400"></div>
+        <div><label>Height mm</label><input type="number" id="lblH" value="40" min="5" max="400"></div>
+      </div>
+      <div class="row">
+        <div><label>Shape</label>
+          <select id="lblShape">
+            <option value="rect">Rectangle / square</option>
+            <option value="rounded">Rounded rectangle</option>
+            <option value="ellipse">Circle / oval</option>
+            <option value="hexagon">Hexagon</option>
+            <option value="octagon">Octagon</option>
+            <option value="ticket">Ticket</option>
+            <option value="ribbon">Ribbon / banner</option>
+            <option value="heart">Heart</option>
+            <option value="star">Star</option>
+          </select></div>
+        <div><label>Border</label>
+          <select id="lblStyle">
+            <option value="none">None</option>
+            <optgroup label="Cutting guides">
+              <option value="cut">Faint dots (cut line)</option>
+              <option value="dashed">Dashed</option>
+              <option value="cropmarks">Corner marks</option>
+            </optgroup>
+            <optgroup label="Lines">
+              <option value="solid">Solid</option>
+              <option value="double">Double</option>
+              <option value="stitched">Stitched patch</option>
+            </optgroup>
+            <optgroup label="Bold">
+              <option value="hazard">Hazard tape</option>
+              <option value="checker">Checkered flag</option>
+            </optgroup>
+            <optgroup label="Artsy">
+              <option value="dots">Polka dots</option>
+              <option value="stars">Stars</option>
+              <option value="hearts">Hearts</option>
+              <option value="flowers">Flowers</option>
+              <option value="wavy">Wavy</option>
+              <option value="zigzag">Zigzag</option>
+              <option value="scallop">Scalloped</option>
+            </optgroup>
+          </select></div>
+      </div>
+      <div class="row">
+        <div><label>Border thickness <span id="lblThickVal"></span></label><input type="range" id="lblThick" min="1" max="48" value="2"></div>
+        <div><label>Padding inside</label><input type="range" id="lblPad" min="0" max="40" value="6"></div>
+      </div>
+      <div class="hint" id="lblInfo"></div>
+    </details>
 
     <details>
       <summary>Printer settings</summary>
@@ -193,6 +270,17 @@
         <div><label>&nbsp;</label><label class="inline"><input type="checkbox" id="setXoff" checked> Pause when printer says “buffer full”</label></div>
       </div>
       <label class="inline"><input type="checkbox" id="setWithResp"> Write with response (slower, safer)</label>
+      <label style="margin-top:14px"><b>Calibrate sizes</b>: print the ruler, measure the two bars with a real ruler, type what you measured, then press Apply.</label>
+      <div class="row" style="align-items:flex-end">
+        <button id="rulerBtn" type="button">Print ruler</button>
+        <div><label>40 mm bar measured</label><input type="number" id="measX" value="40" step="0.5"></div>
+        <div><label>100 mm bar measured</label><input type="number" id="measY" value="100" step="0.5"></div>
+        <button id="calApply" type="button">Apply</button>
+      </div>
+      <div class="row">
+        <div><label>Dots per mm across</label><input type="number" id="calX" value="8" step="0.01"></div>
+        <div><label>Dots per mm along</label><input type="number" id="calY" value="8" step="0.01"></div>
+      </div>
       <div class="hint">Big print stalls or misses lines? Raise “print pace” (e.g. 8). Garbled? Chunk 20 or tick “with response”. Label stuck inside? Raise “feed after”.</div>
     </details>
 
@@ -209,7 +297,11 @@
   </section>
 
   <section class="panel preview-wrap">
-    <div class="paper"><canvas id="preview"></canvas></div>
+    <div class="paper">
+      <div class="rtop"><span class="corner"></span><canvas id="rulerTop"></canvas></div>
+      <div class="rbody"><canvas id="rulerLeft"></canvas><canvas id="preview"></canvas></div>
+    </div>
+    <div id="sizeInfo"></div>
     <div class="progress"><div id="prog"></div></div>
     <div class="actions">
       <label class="inline">Copies <input type="number" id="copies" value="1" min="1" max="20" style="width:64px"></label>
@@ -241,7 +333,7 @@ function log(msg) {
 function setStatus(msg, cls = '') { const s = $('status'); s.textContent = msg; s.className = cls; }
 
 // ---------- settings persistence ----------
-const PERSIST = ['autoFeed','setWidth','setFeedMm','setProto','setChunk','setDelay','setBand','setPace','setXoff','setWithResp'];
+const PERSIST = ['lblPreset','lblW','lblH','lblShape','lblStyle','lblThick','lblPad','calX','calY','autoFeed','setWidth','setFeedMm','setProto','setChunk','setDelay','setBand','setPace','setXoff','setWithResp'];
 function loadSettings() {
   try {
     const s = JSON.parse(localStorage.getItem('stickerPrinter') || '{}');
@@ -395,18 +487,28 @@ function encodeCat(bm, feedRows) {
 }
 
 function encode(bm, feedMm = $('autoFeed').checked ? +$('setFeedMm').value : 0) {
-  const feedRows = Math.round(Math.max(0, Math.min(60, feedMm || 0)) * 8);   // 203 dpi ≈ 8 dots/mm
+  const feedRows = Math.round(Math.max(0, Math.min(60, feedMm || 0)) * CAL().y);   // ≈ 8 dots/mm
   const p = $('setProto').value;
   return p === 'cat' ? encodeCat(bm, feedRows) : encodeEscPos(bm, feedRows, p === 'escpos1f');
 }
 
 // ---------- rendering ----------
-const W = () => +$('setWidth').value;
+const W = () => +$('setWidth').value;                       // printer width in dots
+const CAL = () => ({ x: +$('calX').value || 8, y: +$('calY').value || 8 });   // dots per mm (across, along)
+const PI = Math.PI;
 
-function newCanvas(w, h) {
+function newCanvas(w, h, transparent = false) {
   const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
-  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+  const g = c.getContext('2d');
+  if (!transparent) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
+  g.fillStyle = '#000';
   return [c, g];
+}
+
+function rotate90(src) {
+  const [c, g] = newCanvas(src.height, src.width, true);
+  g.translate(c.width, 0); g.rotate(PI / 2); g.drawImage(src, 0, 0);
+  return c;
 }
 
 function wrapText(g, text, maxW) {
@@ -422,104 +524,340 @@ function wrapText(g, text, maxW) {
   return lines;
 }
 
-function drawBorder(g, w, h, kind) {
-  if (kind === 'none') return;
-  g.save(); g.strokeStyle = '#000'; g.lineWidth = 4;
-  if (kind === 'dash') g.setLineDash([12, 8]);
-  const r = kind === 'round' ? 22 : 0;
-  g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, r); g.stroke(); g.restore();
+// ---------- shapes: every shape is a closed polygon fitted to a rectangle ----------
+// inner box for text / QR: [width fraction, height fraction, vertical centre]
+const INNER = {
+  rect: [1, 1, .5], rounded: [.94, .9, .5], ellipse: [.72, .72, .5], hexagon: [.7, .86, .5],
+  octagon: [.86, .86, .5], ticket: [.84, .84, .5], ribbon: [.76, .9, .5], heart: [.6, .48, .4], star: [.42, .38, .56],
+};
+
+function fitPoly(P, x, y, w, h) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [a, b] of P) { x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, a); y1 = Math.max(y1, b); }
+  return P.map(([a, b]) => [x + (a - x0) / (x1 - x0) * w, y + (b - y0) / (y1 - y0) * h]);
 }
 
-function renderText() {
+function shapePoly(kind, x, y, w, h) {
+  const P = [], r0 = Math.min(w, h);
+  const arc = (cx, cy, rx, ry, a0, a1, n = 24) => {
+    for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; P.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]); }
+  };
+  switch (kind) {
+    case 'rounded': {
+      const r = r0 * 0.18;
+      arc(x + w - r, y + r, r, r, -PI / 2, 0); arc(x + w - r, y + h - r, r, r, 0, PI / 2);
+      arc(x + r, y + h - r, r, r, PI / 2, PI); arc(x + r, y + r, r, r, PI, 1.5 * PI); break;
+    }
+    case 'ellipse': arc(x + w / 2, y + h / 2, w / 2, h / 2, -PI / 2, 1.5 * PI, 240); P.pop(); break;
+    case 'hexagon': {
+      const c = Math.min(w * .25, h * .29);
+      P.push([x + c, y], [x + w - c, y], [x + w, y + h / 2], [x + w - c, y + h], [x + c, y + h], [x, y + h / 2]); break;
+    }
+    case 'octagon': {
+      const c = r0 * .29;
+      P.push([x + c, y], [x + w - c, y], [x + w, y + c], [x + w, y + h - c], [x + w - c, y + h], [x + c, y + h], [x, y + h - c], [x, y + c]); break;
+    }
+    case 'ticket': {
+      const r = r0 * .15;
+      P.push([x + r, y]); arc(x + w, y, r, r, PI, PI / 2); arc(x + w, y + h, r, r, 1.5 * PI, PI);
+      arc(x, y + h, r, r, 2 * PI, 1.5 * PI); arc(x, y, r, r, PI / 2, 0); break;
+    }
+    case 'ribbon': {
+      const d = Math.min(w * .12, h * .45);
+      P.push([x, y], [x + w, y], [x + w - d, y + h / 2], [x + w, y + h], [x, y + h], [x + d, y + h / 2]); break;
+    }
+    case 'heart': {
+      const Q = [];
+      for (let i = 0; i < 240; i++) {
+        const t = i / 240 * 2 * PI;
+        Q.push([16 * Math.sin(t) ** 3, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))]);
+      }
+      return fitPoly(Q, x, y, w, h);
+    }
+    case 'star': {
+      const Q = [];
+      for (let i = 0; i < 10; i++) { const a = -PI / 2 + i * PI / 5, r = i % 2 ? .48 : 1; Q.push([r * Math.cos(a), r * Math.sin(a)]); }
+      return fitPoly(Q, x, y, w, h);
+    }
+    default: P.push([x, y], [x + w, y], [x + w, y + h], [x, y + h]);
+  }
+  return P;
+}
+
+const insetRect = (R, d) => ({ x: R.x + d, y: R.y + d, w: Math.max(2, R.w - 2 * d), h: Math.max(2, R.h - 2 * d) });
+const polyOf = (shape, R) => shapePoly(shape, R.x, R.y, R.w, R.h);
+
+function pathOf(P, g) { g.beginPath(); P.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); }
+
+// evenly spaced points along a closed polygon, with inward normals
+function resample(P, step) {
+  const pts = P.concat([P[0]]), seg = [];
+  let L = 0;
+  for (let i = 0; i < pts.length - 1; i++) { const d = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); seg.push(d); L += d; }
+  const n = Math.max(3, Math.round(L / step)), out = [];
+  let area = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; area += a[0] * b[1] - b[0] * a[1]; }
+  const sgn = area > 0 ? 1 : -1;
+  let si = 0, acc = 0;
+  for (let k = 0; k < n; k++) {
+    const s = k * L / n;
+    while (si < seg.length - 1 && acc + seg[si] < s) { acc += seg[si]; si++; }
+    const f = seg[si] ? (s - acc) / seg[si] : 0, a = pts[si], b = pts[si + 1];
+    const tx = (b[0] - a[0]) / (seg[si] || 1), ty = (b[1] - a[1]) / (seg[si] || 1);
+    out.push({ x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, nx: -ty * sgn, ny: tx * sgn, s });
+  }
+  // smooth normals a little so corners don't kink offset paths
+  return out.map((p, i) => {
+    const q = out[(i + n - 1) % n], r = out[(i + 1) % n];
+    let nx = p.nx * 2 + q.nx + r.nx, ny = p.ny * 2 + q.ny + r.ny; const m = Math.hypot(nx, ny) || 1;
+    return { ...p, nx: nx / m, ny: ny / m, L };
+  });
+}
+
+// ---------- borders ----------
+const STYLE_DEFAULT_T = { none: 4, cut: 2, dashed: 3, cropmarks: 2, solid: 4, double: 3, stitched: 3,
+  hazard: 24, checker: 16, dots: 10, stars: 22, hearts: 22, flowers: 22, wavy: 6, zigzag: 6, scallop: 8 };
+
+// how far a border style reaches into the label (dots)
+function borderEat(style, t) {
+  switch (style) {
+    case 'none': return 0;
+    case 'cut': return t + 2;
+    case 'cropmarks': return t + 2;
+    case 'double': return t * 2.8;
+    case 'stitched': return t * 3.2;
+    case 'wavy': case 'zigzag': return 2 * t + 3;
+    case 'scallop': return t + 3;
+    default: return t;
+  }
+}
+
+function drawShapeGlyph(g, kind, x, y, s) {
+  if (kind === 'dots') { g.beginPath(); g.arc(x, y, s * .38, 0, 2 * PI); g.fill(); return; }
+  if (kind === 'flowers') {
+    for (let i = 0; i < 5; i++) { const a = i * 2 * PI / 5 - PI / 2; g.beginPath(); g.arc(x + Math.cos(a) * s * .24, y + Math.sin(a) * s * .24, s * .2, 0, 2 * PI); g.fill(); }
+    g.save(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, s * .1, 0, 2 * PI); g.fill(); g.restore(); return;
+  }
+  const P = shapePoly(kind === 'stars' ? 'star' : 'heart', x - s * .45, y - s * .43, s * .9, s * .86);
+  pathOf(P, g); g.fill();
+}
+
+function drawBorder(g, shape, R, style, t) {
+  if (style === 'none') return;
+  g.save(); g.strokeStyle = '#000'; g.fillStyle = '#000'; g.lineJoin = 'round';
+  const strokeAt = (inset, lw, dash = []) => { g.lineWidth = lw; g.setLineDash(dash); pathOf(polyOf(shape, insetRect(R, inset)), g); g.stroke(); };
+  const band = (b, paint) => {
+    g.save(); g.beginPath();
+    for (const P of [polyOf(shape, R), polyOf(shape, insetRect(R, b))]) P.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)), g.closePath();
+    g.clip('evenodd'); paint(); g.restore();
+    strokeAt(0.75, 1.5); strokeAt(b, 1.5);
+  };
+  switch (style) {
+    case 'cut': {     // faint dotted cut guide: small square dots, crisp on a thermal head
+      const sz = Math.max(1, Math.round(t)), pts = resample(polyOf(shape, insetRect(R, sz / 2 + 1)), sz * 3);
+      for (const p of pts) g.fillRect(Math.round(p.x - sz / 2), Math.round(p.y - sz / 2), sz, sz);
+      break;
+    }
+    case 'dashed': strokeAt(t / 2, t, [t * 3, t * 2]); break;
+    case 'solid': strokeAt(t / 2, t); break;
+    case 'double': strokeAt(t / 2, t); strokeAt(t * 2.3, Math.max(1, t / 2)); break;
+    case 'stitched': strokeAt(t / 2, t); strokeAt(t * 2.6, Math.max(1.5, t / 2), [t * 2, t * 1.5]); break;
+    case 'cropmarks': {
+      const L = Math.max(10, t * 6), o = t / 2 + 1;
+      g.lineWidth = t; g.beginPath();
+      for (const [cx, cy, dx, dy] of [[R.x + o, R.y + o, 1, 1], [R.x + R.w - o, R.y + o, -1, 1], [R.x + o, R.y + R.h - o, 1, -1], [R.x + R.w - o, R.y + R.h - o, -1, -1]]) {
+        g.moveTo(cx + dx * L, cy); g.lineTo(cx, cy); g.lineTo(cx, cy + dy * L);
+      }
+      g.stroke(); break;
+    }
+    case 'hazard': band(t, () => {
+      const sw = Math.max(4, t * .55);
+      for (let k = -R.h; k < R.w + R.h; k += sw * 2) {
+        g.beginPath(); g.moveTo(R.x + k, R.y); g.lineTo(R.x + k + sw, R.y); g.lineTo(R.x + k + sw - R.h, R.y + R.h); g.lineTo(R.x + k - R.h, R.y + R.h); g.closePath(); g.fill();
+      }
+    }); break;
+    case 'checker': band(t, () => {
+      const q = Math.max(3, t / 2);
+      for (let y = 0; y < R.h; y += q) for (let x = 0; x < R.w; x += q) if (((x / q) + (y / q)) % 2 < 1) g.fillRect(R.x + x, R.y + y, q, q);
+    }); break;
+    case 'dots': case 'stars': case 'hearts': case 'flowers': {
+      const pts = resample(polyOf(shape, insetRect(R, t / 2 + 1)), t * (style === 'dots' ? 1.6 : 1.25));
+      const placed = [], minD = t * .95;     // skip glyphs that would pile up at sharp corners (heart dip, star points)
+      for (const p of pts) {
+        if (placed.some(q => Math.hypot(q.x - p.x, q.y - p.y) < minD)) continue;
+        placed.push(p); drawShapeGlyph(g, style, p.x, p.y, t);
+      }
+      break;
+    }
+    case 'wavy': case 'zigzag': case 'scallop': {
+      const lw = Math.max(1.5, style === 'scallop' ? 2.5 : t * .45);
+      const a = t, base = style === 'scallop' ? a + lw : a + lw;
+      const pts = resample(polyOf(shape, insetRect(R, base)), 1.5);
+      const L = pts[0].L, lam0 = style === 'scallop' ? a * 3 : a * 5, lam = L / Math.max(4, Math.round(L / lam0));
+      const f = s => {
+        const ph = s / lam;
+        if (style === 'wavy') return a * Math.sin(2 * PI * ph);
+        if (style === 'zigzag') return a * (4 * Math.abs(ph - Math.floor(ph + .5)) - 1);
+        return -a * Math.abs(Math.sin(PI * ph));              // scallop: bumps outward
+      };
+      g.lineWidth = lw; g.beginPath();
+      pts.forEach((p, i) => { const o = f(p.s), x = p.x + p.nx * o, y = p.y + p.ny * o; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+      g.closePath(); g.stroke(); break;
+    }
+  }
+  g.restore();
+}
+
+// ---------- content renderers: draw into a box (bw × bh); a null side means "natural size" ----------
+function renderTextBox(bw, bh, color) {
   let text = $('txt').value;
   if ($('txtDate').checked) text += '\n' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  const size = +$('txtSize').value, banner = $('txtBanner').checked;
-  const font = `${$('txtBold').checked ? 'bold ' : ''}${size}px ${$('txtFont').value}`;
-  const pad = $('txtBorder').value === 'none' ? 8 : 20;
-  const lineH = size * 1.15;
-  const [, mg] = newCanvas(1, 1); mg.font = font;
-  let lines, w, h;
-  if (banner) {      // sideways: the paper width becomes the label height
-    lines = text.split('\n');
-    h = W();
-    w = Math.max(...lines.map(l => mg.measureText(l).width)) + pad * 2;
-  } else {
-    w = W();
-    lines = wrapText(mg, text, w - pad * 2);
-    h = lines.length * lineH + pad * 2;
+  const family = $('txtFont').value, bold = $('txtBold').checked ? 'bold ' : '';
+  const [, mg] = newCanvas(1, 1);
+  let size = +$('txtSize').value, lines, lw, th;
+  for (let i = 0; i < 60; i++) {            // shrink until it fits the box
+    mg.font = `${bold}${size}px ${family}`;
+    lines = bw ? wrapText(mg, text, bw) : text.split('\n');
+    lw = Math.max(1, ...lines.map(l => mg.measureText(l).width));
+    th = lines.length * size * 1.15;
+    if ((!bw || lw <= bw) && (!bh || th <= bh)) break;
+    if (size <= 8) break;
+    size *= 0.93;
   }
-  const [c, g] = newCanvas(w, h);
-  const inv = $('txtInvert').checked;
-  if (inv) { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); }
-  g.font = font; g.fillStyle = inv ? '#fff' : '#000'; g.textBaseline = 'middle';
+  S.fittedSize = Math.round(size);
+  const w = bw || lw + 4, h = bh || th;
+  const [c, g] = newCanvas(w, h, true);
+  g.font = `${bold}${size}px ${family}`; g.fillStyle = color; g.textBaseline = 'middle';
   const align = $('txtAlign').value; g.textAlign = align;
-  const x = align === 'left' ? pad : align === 'right' ? w - pad : w / 2;
-  const top = (h - lines.length * lineH) / 2;
+  const x = align === 'left' ? 0 : align === 'right' ? w : w / 2;
+  const lineH = size * 1.15, top = (h - lines.length * lineH) / 2;
   lines.forEach((l, i) => g.fillText(l, x, top + lineH * (i + 0.5)));
-  if (inv) g.strokeStyle = '#fff';
-  drawBorder(g, w, h, $('txtBorder').value);
-  return banner ? rotate90(c) : c;
-}
-
-function rotate90(src) {
-  const [c, g] = newCanvas(src.height, src.width);
-  g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(src, 0, 0);
   return c;
 }
 
-function renderImage() {
-  const w = W();
-  if (!S.img) {
-    const [c, g] = newCanvas(w, 120); g.font = '20px system-ui'; g.textAlign = 'center';
-    g.fillText('Choose or paste a picture', w / 2, 60); return c;
-  }
-  let src = S.img;
-  if ($('imgRotate').checked) { const [c, g] = newCanvas(src.width, src.height); g.drawImage(src, 0, 0); src = rotate90(c); }
-  const scale = +$('imgScale').value / 100;
-  const iw = Math.round(w * scale), ih = Math.round(src.height * iw / src.width);
-  // frame = the area that prints. Up to 100% it hugs the picture; above 100% it stays
-  // the size of the 100% picture and the zoomed picture is cropped to fit.
-  const fh = scale > 1 ? Math.round(src.height * w / src.width) : ih;
-  const px = +$('imgPanX').value / 100, py = +$('imgPanY').value / 100;
-  const x = (w - iw) / 2 + px * Math.abs(w - iw) / 2;
-  const y = (fh - ih) / 2 + py * Math.abs(fh - ih) / 2;
-  S.panRange = { x: Math.abs(w - iw) / 2, y: Math.abs(fh - ih) / 2 };
-  const cap = $('imgCaption').value.trim(), capH = cap ? 56 : 0;
-  const [c, g] = newCanvas(w, fh + capH);
-  g.save(); g.beginPath(); g.rect(0, 0, w, fh); g.clip();
-  g.drawImage(src, x, y, iw, ih); g.restore();
-  if (cap) { g.font = `bold 36px ${$('txtFont').value}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(cap, w / 2, fh + capH / 2, w - 16); }
-  return c;
+function fitLabelText(g, text, maxW, size) {
+  const family = $('txtFont').value;
+  do { g.font = `bold ${size}px ${family}`; if (g.measureText(text).width <= maxW) break; size *= 0.92; } while (size > 8);
+  return size;
 }
 
-function renderQR() {
-  const w = W(), text = $('qrText').value || ' ', label = $('qrLabel').value.trim();
+function renderQRBox(bw, bh) {
+  const text = $('qrText').value || ' ', label = $('qrLabel').value.trim();
   if (typeof qrcode === 'undefined') {
-    const [c, g] = newCanvas(w, 80); g.font = '18px system-ui'; g.textAlign = 'center';
-    g.fillText('QR library needs internet the first time', w / 2, 40); return c;
+    const [c, g] = newCanvas(bw, bh || 80, true); g.font = '18px system-ui'; g.textAlign = 'center';
+    g.fillText('QR library needs internet the first time', bw / 2, (bh || 80) / 2, bw); return c;
   }
   const qr = qrcode(0, 'M'); qr.addData(text); qr.make();
-  const n = qr.getModuleCount(), size = Math.floor(w * +$('qrSize').value / 100);
-  const m = Math.max(1, Math.floor(size / (n + 2))), qs = m * n;
-  const labH = label ? 50 : 0;
-  const [c, g] = newCanvas(w, qs + 16 + labH);
-  const ox = Math.floor((w - qs) / 2), oy = 8;
+  const n = qr.getModuleCount(), pct = +$('qrSize').value / 100;
+  const labH = label ? Math.min(46, (bh || 1e9) * .24) : 0;
+  const avail = bh ? Math.min(bw, bh - labH) : bw;
+  const m = Math.max(1, Math.floor(avail * pct / n)), qs = m * n;
+  const h = bh || qs + labH + 6;
+  const [c, g] = newCanvas(bw, h, true);
+  const ox = Math.floor((bw - qs) / 2), oy = Math.floor((h - qs - labH) / 2);
   for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) if (qr.isDark(r, col)) g.fillRect(ox + col * m, oy + r * m, m, m);
-  if (label) { g.font = `bold 32px ${$('txtFont').value}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, w / 2, qs + 16 + labH / 2, w - 16); }
+  if (label) {
+    const size = fitLabelText(g, label, bw - 4, labH * .75);
+    g.font = `bold ${size}px ${$('txtFont').value}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(label, bw / 2, oy + qs + labH / 2 + 2);
+  }
   return c;
 }
 
-// canvas -> 1-bit bitmap (exactly printer width)
-function toBitmap(src, mode, bright = 0, contrast = 0, invert = false) {
-  const w = W(), h = Math.round(src.height * w / src.width);
-  const [c, g] = newCanvas(w, h); g.drawImage(src, 0, 0, w, h);
+function renderImageBox(bw, bh) {
+  if (!S.img) {
+    const h = bh || 120, [c, g] = newCanvas(bw, h); g.font = '20px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('Choose or paste a picture', bw / 2, h / 2, bw - 8); S.pan = null; return c;
+  }
+  let src = S.img;
+  if ($('imgRotate').checked) src = rotate90(src);
+  const sw = src.width, sh = src.height, z = +$('imgScale').value / 100;
+  const cap = $('imgCaption').value.trim();
+  let fw, fh, base, capH;
+  if (bh == null) {                          // fit-to-content label: frame follows the picture
+    fw = Math.round(bw * Math.min(1, z));
+    fh = Math.round(sh * bw / sw * (+$('imgHeight').value / 100) * Math.min(1, z));
+    base = fw / sw;
+    capH = cap ? 56 : 0;
+  } else {                                   // fixed label: frame is the box
+    capH = cap ? Math.min(56, bh * .25) : 0;
+    fw = bw; fh = Math.max(8, bh - capH);
+    base = $('imgFit').value === 'cover' ? Math.max(fw / sw, fh / sh) : Math.min(fw / sw, fh / sh);
+  }
+  const s = base * (bh == null ? Math.max(1, z) : z), iw = sw * s, ih = sh * s;
+  const px = +$('imgPanX').value / 100, py = +$('imgPanY').value / 100;
+  const x = (fw - iw) / 2 + px * Math.abs(fw - iw) / 2, y = (fh - ih) / 2 + py * Math.abs(fh - ih) / 2;
+  S.pan = { x: Math.abs(fw - iw) / 2, y: Math.abs(fh - ih) / 2 };
+  const [c, g] = newCanvas(fw, fh + capH);
+  g.save(); g.beginPath(); g.rect(0, 0, fw, fh); g.clip();
+  g.filter = `brightness(${1 + +$('imgBright').value / 150}) contrast(${1 + +$('imgContrast').value / 100})${$('imgInvert').checked ? ' invert(1)' : ''}`;
+  g.drawImage(src, x, y, iw, ih); g.restore();
+  if (cap) {
+    const size = fitLabelText(g, cap, fw - 8, capH * .7);
+    g.font = `bold ${size}px ${$('txtFont').value}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(cap, fw / 2, fh + capH / 2);
+  }
+  return c;
+}
+
+// ---------- the label: content + shape + border, then rotate/centre onto the paper ----------
+function composeLabel() {
+  const paperW = W(), cal = CAL(), fixed = $('lblPreset').value !== 'auto';
+  const shape = $('lblShape').value, style = $('lblStyle').value;
+  const t = Math.max(1, +$('lblThick').value), pad = +$('lblPad').value;
+  const isImg = tab === 'image', invert = tab === 'text' && $('txtInvert').checked;
+  const margin = style === 'none' ? 0 : 2, eat = borderEat(style, t), inset = margin + eat + pad;
+  const [fx, fy, fcy] = isImg ? [1, 1, .5] : INNER[shape];
+  let rotate = tab === 'text' && $('txtBanner').checked, Lw, Lh, warn = '';
+  const render = (bw, bh) => tab === 'text' ? renderTextBox(bw, bh, invert ? '#fff' : '#000')
+                           : tab === 'qr' ? renderQRBox(bw, bh) : renderImageBox(bw, bh);
+  let content;
+  if (fixed) {
+    const wmm = Math.max(3, +$('lblW').value || 0), hmm = Math.max(3, +$('lblH').value || 0), maxmm = paperW / cal.x;
+    if (!rotate && wmm > maxmm + .05 && hmm <= maxmm + .05) rotate = true;
+    Lw = Math.round(wmm * (rotate ? cal.y : cal.x)); Lh = Math.round(hmm * (rotate ? cal.x : cal.y));
+    const across = rotate ? Lh : Lw;
+    if (across > paperW) { warn = `Too wide: one side must be ${maxmm.toFixed(0)} mm or less.`; if (rotate) Lh = paperW; else Lw = paperW; }
+    const ib = insetRect({ x: 0, y: 0, w: Lw, h: Lh }, inset);
+    content = render(Math.max(8, ib.w * fx), Math.max(8, ib.h * fy));
+  } else if (!rotate) {
+    Lw = paperW;
+    content = render(Math.max(8, (Lw - 2 * inset) * fx), null);
+    Lh = Math.round(content.height / fy + 2 * inset);
+  } else {
+    Lh = paperW;
+    content = render(null, Math.max(8, (Lh - 2 * inset) * fy));
+    Lw = Math.round(content.width / fx + 2 * inset);
+  }
+  const R = { x: 0, y: 0, w: Lw, h: Lh }, ib = insetRect(R, inset);
+  const cx = ib.x + ib.w / 2, cy = ib.y + ib.h * fcy;
+  const ox = Math.round(cx - content.width / 2), oy = Math.round(cy - content.height / 2);
+
+  // content layer (gets dithered) and border layer (kept crisp)
+  const [cl, cg] = newCanvas(Lw, Lh);
+  if (invert) { cg.fillStyle = '#000'; pathOf(polyOf(shape, insetRect(R, margin + eat * .5)), cg); cg.fill(); }
+  cg.save();
+  if (isImg && shape !== 'rect') { pathOf(polyOf(shape, ib), cg); cg.clip(); }
+  cg.drawImage(content, ox, oy); cg.restore();
+  const [bl, bg] = newCanvas(Lw, Lh);
+  drawBorder(bg, shape, insetRect(R, margin), style, t);
+
+  const place = src => {
+    const r = rotate ? rotate90(src) : src, [c, g] = newCanvas(paperW, r.height);
+    g.drawImage(r, Math.round((paperW - r.width) / 2), 0); return c;
+  };
+  const finalW = rotate ? Lh : Lw, finalH = rotate ? Lw : Lh;
+  S.layout = { rotate, offsetX: Math.round((paperW - finalW) / 2), finalW, finalH, fixed, warn,
+               contentOffset: { x: ox, y: oy } };
+  return { content: place(cl), border: place(bl) };
+}
+
+// canvas (already printer width) -> 1-bit bitmap
+function toBitmap(src, mode) {
+  const w = src.width, h = src.height, g = src.getContext('2d');
   const px = g.getImageData(0, 0, w, h).data, gray = new Float32Array(w * h);
-  const cf = (259 * (contrast + 255)) / (255 * (259 - contrast));
   for (let i = 0; i < w * h; i++) {
     const a = px[i * 4 + 3] / 255;
-    let v = (0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]) * a + 255 * (1 - a);
-    v = cf * (v - 128) + 128 + bright;
-    gray[i] = invert ? 255 - v : v;
+    gray[i] = (0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]) * a + 255 * (1 - a);
   }
   const out = new Uint8Array(w * h);
   const spread = (x, y, e, f) => { if (x >= 0 && x < w && y < h) gray[y * w + x] += e * f; };
@@ -540,6 +878,47 @@ function toBitmap(src, mode, bright = 0, contrast = 0, invert = false) {
   return { w, h, data: out };
 }
 
+// ---------- rulers on the preview ----------
+function drawRulers() {
+  const cv = $('preview'), r = cv.getBoundingClientRect();
+  if (!r.width || !S.bitmap) return;
+  const cal = CAL(), k = r.width / S.bitmap.w, dpr = window.devicePixelRatio || 1;
+  const ink = getComputedStyle(document.body).getPropertyValue('--muted') || '#888';
+  const setup = (c, w, h) => { c.width = w * dpr; c.height = h * dpr; c.style.width = w + 'px'; c.style.height = h + 'px';
+    const g = c.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, w, h); g.fillStyle = '#555'; g.strokeStyle = '#555'; g.font = '9px system-ui'; return g; };
+  const L = S.layout || { offsetX: 0, finalW: S.bitmap.w, finalH: S.bitmap.h };
+  // top ruler: 0 at the label's left edge
+  const top = $('rulerTop'), gt = setup(top, r.width, 18), x0 = L.offsetX * k;
+  gt.fillStyle = 'rgba(232,89,12,.18)'; gt.fillRect(x0, 0, L.finalW * k, 18); gt.fillStyle = '#555';
+  for (let mm = -Math.floor(L.offsetX / cal.x); ; mm++) {
+    const x = x0 + mm * cal.x * k; if (x > r.width) break; if (x < 0) continue;
+    const len = mm % 10 === 0 ? 10 : mm % 5 === 0 ? 6 : 3;
+    gt.fillRect(Math.round(x), 18 - len, 1, len);
+    if (mm % 10 === 0 && mm >= 0) gt.fillText(mm, x + 2, 9);
+  }
+  const left = $('rulerLeft'), gl = setup(left, 22, r.height);
+  for (let mm = 0; ; mm++) {
+    const y = mm * cal.y * k; if (y > r.height) break;
+    const len = mm % 10 === 0 ? 10 : mm % 5 === 0 ? 6 : 3;
+    gl.fillRect(22 - len, Math.round(y), len, 1);
+    if (mm % 10 === 0 && mm > 0) { gl.save(); gl.translate(9, y + 2); gl.rotate(PI / 2); gl.fillText(mm, 0, 0); gl.restore(); }
+  }
+}
+
+function updateInfo() {
+  const L = S.layout, cal = CAL(), el = $('lblInfo'), si = $('sizeInfo');
+  const wmm = L.finalW / cal.x, hmm = L.finalH / cal.y;
+  si.textContent = (L.rotate ? `Label ≈ ${hmm.toFixed(0)} × ${wmm.toFixed(0)} mm, printed sideways (${hmm.toFixed(0)} mm along the roll)`
+                            : `Label ≈ ${wmm.toFixed(0)} × ${hmm.toFixed(0)} mm`) +
+                   (tab === 'text' && S.fittedSize && S.fittedSize < +$('txtSize').value ? ` · text shrunk to ${S.fittedSize}px to fit` : '');
+  el.textContent = L.warn || '';
+  el.style.color = L.warn ? 'var(--err)' : '';
+  const fixed = $('lblPreset').value !== 'auto';
+  $('lblW').disabled = $('lblH').disabled = !fixed;
+  $('imgHeightRow').style.display = fixed ? 'none' : '';
+  $('imgFitRow').style.display = fixed ? '' : 'none';
+}
+
 let tab = 'text';
 function ensureFont() {
   const f = `bold 40px ${$('txtFont').value}`;
@@ -549,17 +928,35 @@ function render() {
   ensureFont();
   $('txtSizeVal').textContent = $('txtSize').value + 'px';
   $('imgScaleVal').textContent = $('imgScale').value + '%';
+  $('imgHeightVal').textContent = $('imgHeight').value + '%';
   $('qrSizeVal').textContent = $('qrSize').value + '%';
-  let bm;
-  if (tab === 'text') bm = toBitmap(renderText(), 'atkinson');   // dithered so colour emoji keep their shading
-  else if (tab === 'qr') bm = toBitmap(renderQR(), 'threshold');
-  else bm = toBitmap(renderImage(), S.img ? $('imgDither').value : 'threshold',
-                     +$('imgBright').value, +$('imgContrast').value, $('imgInvert').checked);
+  $('lblThickVal').textContent = $('lblThick').value;
+  const { content, border } = composeLabel();
+  const mode = tab === 'text' ? 'atkinson' : tab === 'qr' ? 'threshold' : (S.img ? $('imgDither').value : 'threshold');
+  const bm = toBitmap(content, mode), bb = toBitmap(border, 'threshold');
+  for (let i = 0; i < bm.data.length; i++) bm.data[i] |= bb.data[i];
   S.bitmap = bm;
   const cv = $('preview'); cv.width = bm.w; cv.height = bm.h; cv.style.width = bm.w + 'px';
   const g = cv.getContext('2d'), id = g.createImageData(bm.w, bm.h);
   for (let i = 0; i < bm.data.length; i++) { const v = bm.data[i] ? 20 : 255; id.data.set([v, v, v, 255], i * 4); }
   g.putImageData(id, 0, 0);
+  updateInfo();
+  requestAnimationFrame(drawRulers);
+}
+
+// ruler for calibration: nominal 8 dots/mm, 40 mm across and 100 mm along the paper
+function rulerBitmap() {
+  const w = W(), [c, g] = newCanvas(w, 900);
+  g.font = 'bold 20px system-ui'; g.textBaseline = 'middle';
+  g.fillText('40 mm across →', 20, 18);
+  g.fillRect(20, 40, 320, 3);
+  for (let mm = 0; mm <= 40; mm++) { const len = mm % 10 === 0 ? 26 : mm % 5 === 0 ? 18 : 10; g.fillRect(20 + mm * 8 - (mm === 40 ? 2 : 0), 43, 2, len); }
+  g.fillRect(20, 80, 3, 800);
+  for (let mm = 0; mm <= 100; mm++) { const len = mm % 10 === 0 ? 26 : mm % 5 === 0 ? 18 : 10; g.fillRect(23, 80 + mm * 8 - (mm === 100 ? 2 : 0), len, 2); if (mm % 10 === 0 && mm) g.fillText(mm, 54, 80 + mm * 8); }
+  g.save(); g.translate(130, 480); g.rotate(PI / 2); g.textAlign = 'center'; g.fillText('↓ 100 mm along the paper', 0, 0); g.restore();
+  g.font = '16px system-ui';
+  ['Measure both bars with a', 'real ruler and type the', 'results into Printer', 'settings → Calibrate.'].forEach((s, i) => g.fillText(s, 170, 200 + i * 24));
+  return toBitmap(c, 'threshold');
 }
 
 // ---------- printing ----------
@@ -633,7 +1030,7 @@ function applyTrim() {
   render();
 }
 
-const IMG_DEFAULTS = { imgDither: 'atkinson', imgScale: 100, imgPanX: 0, imgPanY: 0, imgBright: 0, imgContrast: 0,
+const IMG_DEFAULTS = { imgDither: 'atkinson', imgScale: 100, imgHeight: 100, imgFit: 'contain', imgPanX: 0, imgPanY: 0, imgBright: 0, imgContrast: 0,
                        imgTrim: true, imgRotate: false, imgInvert: false };
 function resetImageSettings() {
   for (const [k, v] of Object.entries(IMG_DEFAULTS)) { const el = $(k); el.type === 'checkbox' ? el.checked = v : el.value = v; }
@@ -668,15 +1065,39 @@ $('pasteBtn').onclick = async () => {
   cv.addEventListener('pointermove', e => {
     if (!drag) return;
     const k = cv.width / cv.getBoundingClientRect().width;      // screen px -> dots
-    const r = S.panRange || { x: 0, y: 0 };
+    const r = S.pan || { x: 0, y: 0 };
     const clamp = v => Math.max(-100, Math.min(100, Math.round(v)));
-    if (r.x) $('imgPanX').value = clamp(drag.px + (e.clientX - drag.x) * k / r.x * 100);
-    if (r.y) $('imgPanY').value = clamp(drag.py + (e.clientY - drag.y) * k / r.y * 100);
+    let dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k;
+    if (S.layout && S.layout.rotate) [dx, dy] = [dy, -dx];      // label is printed sideways
+    if (r.x) $('imgPanX').value = clamp(drag.px + dx / r.x * 100);
+    if (r.y) $('imgPanY').value = clamp(drag.py + dy / r.y * 100);
     render();
   });
   const end = () => { drag = null; cv.style.cursor = ''; };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
 })();
+
+$('lblPreset').addEventListener('input', () => {
+  const v = $('lblPreset').value;
+  if (/^\d+x\d+$/.test(v)) { const [w, h] = v.split('x'); $('lblW').value = w; $('lblH').value = h; }
+  if (v !== 'auto' && tab === 'image') { $('imgPanX').value = 0; $('imgPanY').value = 0; }
+  saveSettings(); render();
+});
+['lblW', 'lblH'].forEach(id => $(id).addEventListener('input', () => {
+  const m = `${$('lblW').value}x${$('lblH').value}`;
+  $('lblPreset').value = [...$('lblPreset').options].some(o => o.value === m) ? m : 'custom';
+  saveSettings(); render();
+}));
+$('lblStyle').addEventListener('input', () => { $('lblThick').value = STYLE_DEFAULT_T[$('lblStyle').value] || 4; saveSettings(); render(); });
+$('rulerBtn').onclick = () => doPrint(rulerBitmap());
+$('calApply').onclick = () => {
+  const mx = +$('measX').value, my = +$('measY').value;
+  if (mx > 10) $('calX').value = (320 / mx).toFixed(3);
+  if (my > 10) $('calY').value = (800 / my).toFixed(3);
+  saveSettings(); render();
+  log(`calibrated: ${$('calX').value} dots/mm across, ${$('calY').value} along`);
+};
+window.addEventListener('resize', () => requestAnimationFrame(drawRulers));
 
 $('connectBtn').onclick = connect;
 $('printBtn').onclick = () => S.bitmap && doPrint(S.bitmap);
